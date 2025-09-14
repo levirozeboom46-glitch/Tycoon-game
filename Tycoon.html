@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Animal Tycoon Mobile</title>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        text-align: center;
+        background-color: #f0f8ff;
+        margin: 0;
+        padding: 0;
+    }
+    #gameContainer {
+        position: relative;
+        margin: 20px auto;
+        width: 500px;
+        height: 400px;
+        border: 2px solid #2e8b57;
+        background-color: #e0fff0;
+        overflow: hidden;
+        touch-action: none;
+    }
+    #player {
+        position: absolute;
+        width: 40px;
+        height: 40px;
+        background-color: #ff6347;
+        border-radius: 50%;
+        top: 180px;
+        left: 230px;
+    }
+    .stats, .animals {
+        margin: 10px auto;
+        padding: 10px;
+        width: 90%;
+        max-width: 500px;
+        border: 2px solid #2e8b57;
+        border-radius: 10px;
+        background-color: #e0fff0;
+    }
+    button {
+        margin: 5px;
+        padding: 10px 20px;
+        font-size: 16px;
+        border-radius: 5px;
+        border: none;
+        cursor: pointer;
+        background-color: #2e8b57;
+        color: white;
+    }
+    button:hover {
+        background-color: #3cb371;
+    }
+    #joystick {
+        position: fixed;
+        bottom: 30px;
+        left: 30px;
+        width: 100px;
+        height: 100px;
+        background: rgba(46,139,87,0.5);
+        border-radius: 50%;
+        touch-action: none;
+    }
+    #stick {
+        position: absolute;
+        width: 50px;
+        height: 50px;
+        background: rgba(46,139,87,0.8);
+        border-radius: 50%;
+        top: 25px;
+        left: 25px;
+        pointer-events: none;
+    }
+</style>
+</head>
+<body>
+<h1>Animal Tycoon Mobile</h1>
+
+<div class="stats">
+    <h2>Money: $<span id="money">0</span></h2>
+</div>
+
+<div id="gameContainer">
+    <div id="player"></div>
+</div>
+
+<div class="animals">
+    <h3>Buy Animals</h3>
+    <button onclick="buyAnimal('cow')">Buy Cow ($50) - $2/sec</button><br>
+    <button onclick="buyAnimal('chicken')">Buy Chicken ($20) - $1/sec</button><br>
+    <button onclick="buyAnimal('sheep')">Buy Sheep ($100) - $5/sec</button>
+</div>
+
+<div class="stats">
+    <h3>Animals Owned</h3>
+    <p>Cows: <span id="cowCount">0</span></p>
+    <p>Chickens: <span id="chickenCount">0</span></p>
+    <p>Sheep: <span id="sheepCount">0</span></p>
+</div>
+
+<!-- Joystick -->
+<div id="joystick">
+    <div id="stick"></div>
+</div>
+
+<script>
+let money = parseInt(localStorage.getItem('money')) || 0;
+let animals = JSON.parse(localStorage.getItem('animals')) || {
+    cow: { count: 0, cost: 50, income: 2 },
+    chicken: { count: 0, cost: 20, income: 1 },
+    sheep: { count: 0, cost: 100, income: 5 }
+};
+
+function updateDisplay() {
+    document.getElementById('money').textContent = money;
+    document.getElementById('cowCount').textContent = animals.cow.count;
+    document.getElementById('chickenCount').textContent = animals.chicken.count;
+    document.getElementById('sheepCount').textContent = animals.sheep.count;
+    // Save to localStorage
+    localStorage.setItem('money', money);
+    localStorage.setItem('animals', JSON.stringify(animals));
+}
+
+function buyAnimal(type) {
+    if (money >= animals[type].cost) {
+        money -= animals[type].cost;
+        animals[type].count++;
+        updateDisplay();
+    } else {
+        alert("Not enough money!");
+    }
+}
+
+// Income every second
+setInterval(() => {
+    money += 1; // base income
+    money += (animals.cow.count * animals.cow.income +
+              animals.chicken.count * animals.chicken.income +
+              animals.sheep.count * animals.sheep.income);
+    updateDisplay();
+}, 1000);
+
+// Player
+let player = document.getElementById('player');
+let posX = parseInt(localStorage.getItem('playerX')) || 230;
+let posY = parseInt(localStorage.getItem('playerY')) || 180;
+player.style.left = posX + 'px';
+player.style.top = posY + 'px';
+let speed = 3;
+
+// Joystick
+let joystick = document.getElementById('joystick');
+let stick = document.getElementById('stick');
+let moveX = 0;
+let moveY = 0;
+
+joystick.addEventListener('touchstart', startDrag);
+joystick.addEventListener('touchmove', drag);
+joystick.addEventListener('touchend', endDrag);
+
+function startDrag(e) {
+    e.preventDefault();
+}
+
+function drag(e) {
+    e.preventDefault();
+    let rect = joystick.getBoundingClientRect();
+    let touch = e.touches[0];
+    let x = touch.clientX - rect.left - 50;
+    let y = touch.clientY - rect.top - 50;
+    let distance = Math.sqrt(x*x + y*y);
+    let maxDistance = 40;
+    if (distance > maxDistance) {
+        x = x / distance * maxDistance;
+        y = y / distance * maxDistance;
+    }
+    stick.style.transform = `translate(${x}px, ${y}px)`;
+    moveX = x / maxDistance;
+    moveY = y / maxDistance;
+}
+
+function endDrag() {
+    stick.style.transform = `translate(0px, 0px)`;
+    moveX = 0;
+    moveY = 0;
+}
+
+// Move player continuously
+function gameLoop() {
+    posX += moveX * speed;
+    posY += moveY * speed;
+    if (posX < 0) posX = 0;
+    if (posX > 460) posX = 460;
+    if (posY < 0) posY = 0;
+    if (posY > 360) posY = 360;
+    player.style.left = posX + 'px';
+    player.style.top = posY + 'px';
+    localStorage.setItem('playerX', posX);
+    localStorage.setItem('playerY', posY);
+    requestAnimationFrame(gameLoop);
+}
+gameLoop();
+
+updateDisplay();
+</script>
+</body>
+</html>
